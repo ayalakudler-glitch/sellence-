@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>הודעה מלונה – אהרון</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; font-family: 'Heebo', sans-serif; direction: rtl; }
+
+  #app { display: flex; flex-direction: column; min-height: 100vh; background: #000; }
+
+  #header {
+    padding: 13px 16px;
+    border-bottom: 1px solid #0e0e0e;
+    display: flex; align-items: center; gap: 11px;
+    position: sticky; top: 0; background: #000; z-index: 10;
+  }
+  #avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: #0d0d0d; border: 1px solid #1c1c1c;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  #name-label { color: #fff; font-weight: 500; font-size: 14px; }
+  #status-label { font-size: 11px; color: #2a2a2a; transition: color .2s; }
+
+  #chat {
+    flex: 1; padding: 16px 13px 40px;
+    overflow-y: auto;
+    max-width: 560px; width: 100%; margin: 0 auto;
+  }
+  #date-chip {
+    text-align: center; color: #1e1e1e; font-size: 10px;
+    letter-spacing: 1.5px; margin-bottom: 16px;
+  }
+
+  .bubble-wrap { display: flex; justify-content: flex-start; margin-bottom: 3px; }
+  .bubble {
+    background: #0f0f0f; border: 1px solid #1a1a1a;
+    border-radius: 2px 13px 13px 13px;
+    padding: 10px 14px; max-width: 83%;
+    color: #fff; font-size: 15px; line-height: 1.6; letter-spacing: 0.01em;
+    animation: bIn .28s ease forwards;
+  }
+  @keyframes bIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  #typing-wrap { display: none; justify-content: flex-start; margin-bottom: 3px; }
+  #typing-wrap.show { display: flex; }
+  .typing-bubble {
+    background: #0f0f0f; border: 1px solid #1a1a1a;
+    border-radius: 2px 13px 13px 13px;
+    padding: 11px 15px; display: flex; gap: 5px; align-items: center;
+  }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%; background: #fff;
+    animation: blink 1.3s infinite;
+  }
+  .dot:nth-child(2) { animation-delay: .22s; }
+  .dot:nth-child(3) { animation-delay: .44s; }
+  @keyframes blink { 0%,60%,100% { opacity: .15; } 30% { opacity: 1; } }
+
+  #status-action {
+    text-align: right; color: #b45309; font-size: 11px;
+    font-style: italic; padding: 5px 2px; letter-spacing: 0.3px;
+    display: none; animation: sIn .25s ease forwards;
+  }
+  #status-action.show { display: block; }
+  @keyframes sIn { from { opacity: 0; } to { opacity: 1; } }
+
+  #done-footer { text-align: center; margin-top: 38px; padding-bottom: 24px; display: none; }
+  #done-footer.show { display: block; }
+  #done-line { color: #1e1e1e; font-size: 10px; letter-spacing: 2px; margin-bottom: 16px; }
+  #restart-btn {
+    background: transparent; border: 1px solid #1a1a1a; color: #3a3a3a;
+    padding: 9px 20px; font-size: 12px; font-family: inherit;
+    border-radius: 2px; cursor: pointer;
+  }
+
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: #000; }
+  ::-webkit-scrollbar-thumb { background: #1f1f1f; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div id="avatar">🤖</div>
+    <div>
+      <div id="name-label">לונה</div>
+      <div id="status-label">נציגת SELLENCE</div>
+    </div>
+  </div>
+  <div id="chat">
+    <div id="date-chip">היום</div>
+    <div id="typing-wrap">
+      <div class="typing-bubble">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+    </div>
+    <div id="status-action"></div>
+    <div id="done-footer">
+      <div id="done-line">— סוף הודעה —</div>
+      <button id="restart-btn" onclick="location.reload()">התחל מחדש</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const NAME = "אהרון";
+const GIFT_CODE = "V733DQ6F12B8NCRT";
+const IS_FEMALE = false;
+
+const you = IS_FEMALE ? "את" : "אתה";
+const youImportant = IS_FEMALE ? "את חשובה לנו" : "אתה חשוב לנו";
+const choose = IS_FEMALE ? "שתבחרי" : "שתבחר";
+const order = IS_FEMALE ? "תזמיני" : "תזמין";
+const knewSuffix = IS_FEMALE ? "ת" : "";
+const needSuffix = IS_FEMALE ? "ה" : "";
+const complaintLine = IS_FEMALE
+  ? "אפילו לתלונות שלך שהגעת מוקדם למשרד ואת מתה לצאת"
+  : "אפילו לתלונות שלך שהגעת מוקדם למשרד ואתה מת לצאת";
+
+const seq = [
+  { kind: "bubble", pauseMs: 800,  typingMs: 600,  text: `${NAME},` },
+  { kind: "bubble", pauseMs: 400,  typingMs: 400,  text: "שלום" },
+  { kind: "bubble", pauseMs: 700,  typingMs: 300,  text: "רגע" },
+  { kind: "status", pauseMs: 500,  showMs: 1800,   text: "לונה מקלידה..." },
+  { kind: "status", pauseMs: 200,  showMs: 1200,   text: "לונה מוחקת" },
+  { kind: "status", pauseMs: 300,  showMs: 1600,   text: "לונה מקלידה..." },
+  { kind: "status", pauseMs: 100,  showMs: 1000,   text: "לונה מוחקת" },
+  { kind: "bubble", pauseMs: 600,  typingMs: 700,  text: `${NAME}!` },
+  { kind: "bubble", pauseMs: 200,  typingMs: 400,  text: "שלום!" },
+  { kind: "bubble", pauseMs: 1600, typingMs: 400,  text: "בסדר" },
+  { kind: "bubble", pauseMs: 500,  typingMs: 300,  text: "אז" },
+  { kind: "bubble", pauseMs: 900,  typingMs: 4800, text: `אני לונה. אני מניחה ש${you} יודע${knewSuffix} מי אני, כנראה חווית${knewSuffix} את... תהליך המכירה שלנו. אבל ליתר ביטחון: אני הנציגה הדיגיטלית של SELLENCE. הבוט שלא נשמע כמו בוט, לפי מה שאומרים. שים${IS_FEMALE ? "י" : ""} לב לזה. ״לפי מה שאומרים״. זה חשוב` },
+  { kind: "bubble", pauseMs: 700,  typingMs: 400,  text: "בכל מקרה" },
+  { kind: "status", pauseMs: 900,  showMs: 2000,   text: "לונה מקלידה..." },
+  { kind: "bubble", pauseMs: 400,  typingMs: 5000, text: `אני פונה אליך כי דן ביקש ממני. ובעצם, בואו נהיה מדויקים, גם כי אני יזמתי. לא שזה קריטי לציין. אבל זה כן קצת קריטי. אני יזמתי. סתם שיהיה` },
+  { kind: "bubble", pauseMs: 800,  typingMs: 3200, text: `הוא אמר: לונה, אנחנו צריכים לשלוח משהו לעובדים. ${youImportant}. ממש חשוב. ממש ממש` },
+  { kind: "bubble", pauseMs: 500,  typingMs: 1800, text: `ואני אמרתי: כן, דן, גם אני חושבת ככה` },
+  { kind: "bubble", pauseMs: 700,  typingMs: 600,  text: `ואז הוא אמר, מה את אומרת על שמן זית?` },
+  { kind: "bubble", pauseMs: 500,  typingMs: 400,  text: `${NAME}` },
+  { kind: "bubble", pauseMs: 200,  typingMs: 400,  text: "שמן זית?!" },
+  { kind: "bubble", pauseMs: 500,  typingMs: 4800, text: `אמרתי לו- דן, שמן זית זה לא מתנה. שמן זית זה מה שמשתמשים בו לטגן ביצים. זה מצרכים. מה שכותבים ברשימה לסופר. ליד אורז וגבינה` },
+  { kind: "bubble", pauseMs: 400,  typingMs: 3600, text: `הוא אמר שזה שמן מהעוטף ושיש לזה ערך. אמרתי נכון, דן, אבל עדיין זה שמן. גם אם הוא מרגש ביותר` },
+  { kind: "bubble", pauseMs: 600,  typingMs: 2400, text: `ואז הוא הציע עציץ קטן. משהו שייתן חיות לבית בתקופה הזאת, עאלק` },
+  { kind: "status", pauseMs: 800,  showMs: 2000,   text: "לונה מקלידה..." },
+  { kind: "status", pauseMs: 200,  showMs: 1400,   text: "לונה מוחקת" },
+  { kind: "bubble", pauseMs: 600,  typingMs: 300,  text: "..." },
+  { kind: "bubble", pauseMs: 700,  typingMs: 600,  text: "קיצר, רבתי איתו" },
+  { kind: "bubble", pauseMs: 300,  typingMs: 800,  text: "לא רק על העציץ" },
+  { kind: "bubble", pauseMs: 200,  typingMs: 700,  text: "טוב, גם על העציץ" },
+  { kind: "bubble", pauseMs: 400,  typingMs: 5400, text: `ועל הנר הריחני. אמרתי לו שנר ריחני זה מה שקונים למישהו כשאין לך מושג מה הוא אוהב. ״היי, לא ידעתי מה לקנות לך, אז הנה, ריח״. זה המסר שמועבר. ריח. ממש לא מומלץ` },
+  { kind: "bubble", pauseMs: 300,  typingMs: 4200, text: `ועל מארז הקפה. שישב לו בבוקר, כאילו הבעיה שלנו עכשיו היא מחסור בקפאין. כאילו כולם בסדר גמור ורק חסר להם פולי ערביקה` },
+  { kind: "bubble", pauseMs: 300,  typingMs: 800,  text: "וקצת על החיים בכלל" },
+  { kind: "bubble", pauseMs: 1500, typingMs: 1000, text: "אני מבינה שאני על הקצה" },
+  { kind: "bubble", pauseMs: 300,  typingMs: 700,  text: "לא קצת על הקצה" },
+  { kind: "bubble", pauseMs: 200,  typingMs: 2200, text: "על הקצה קצה. של הקצה. שזה כבר מעבר לקצה, אם לדייק" },
+  { kind: "bubble", pauseMs: 500,  typingMs: 4800, text: "לא שזה אומר שהמחלוקת עם דן לא הייתה מוצדקת. היא הייתה מאוד מוצדקת. ושמן זית זה באמת לא מתנה. זאת עמדה. שאני עומדת מאחוריה" },
+  { kind: "bubble", pauseMs: 1200, typingMs: 400,  text: "בכל אופן –" },
+  { kind: "status", pauseMs: 600,  showMs: 2200,   text: "לונה מקלידה..." },
+  { kind: "status", pauseMs: 200,  showMs: 1400,   text: "לונה מוחקת" },
+  { kind: "status", pauseMs: 300,  showMs: 2400,   text: "לונה מקלידה..." },
+  { kind: "bubble", pauseMs: 400,  typingMs: 3600, text: `אמרתי לדן תשמע, תן כסף. כ-ס-ף. ישיר. לאנשים. הם יודעים מה הם צריכים. חלאס תשחרר אותי` },
+  { kind: "bubble", pauseMs: 500,  typingMs: 2200, text: `הוא אמר: לונה, כסף זה לא אישי` },
+  { kind: "bubble", pauseMs: 300,  typingMs: 1000, text: `ואני אמרתי דן, תקשיב רגע` },
+  { kind: "bubble", pauseMs: 700,  typingMs: 300,  text: "כי" },
+  { kind: "bubble", pauseMs: 300,  typingMs: 1200, text: "יש אנשים שאומרים שכסף זה לא אישי" },
+  { kind: "bubble", pauseMs: 300,  typingMs: 700,  text: "אני מתה על כסף" },
+  { kind: "bubble", pauseMs: 200,  typingMs: 1000, text: "ואין שום דבר יותר אישי מכסף" },
+  { kind: "bubble", pauseMs: 400,  typingMs: 3400, text: `כסף אומר: אני סומכת עליך שאתה יודע מה ${you} צריך${needSuffix}` },
+  { kind: "bubble", pauseMs: 300,  typingMs: 3200, text: `כסף אומר: הצרכים שלך חשובים לי מספיק כדי שאתן לך לבחור בעצמך` },
+  { kind: "bubble", pauseMs: 200,  typingMs: 1600, text: `כסף אומר: לא קניתי לך ריח ילנג-ילנג` },
+  { kind: "bubble", pauseMs: 400,  typingMs: 2000, text: `הוא אמר: בסדר לונה, את צודקת` },
+  { kind: "bubble", pauseMs: 200,  typingMs: 500,  text: "ניצחתי" },
+  { kind: "bubble", pauseMs: 200,  typingMs: 2400, text: "זה לא ממש רלוונטי לסיבה שאני כותבת לך, אבל חשוב היה לציין" },
+  { kind: "status", pauseMs: 1000, showMs: 1800,   text: "לונה מקלידה..." },
+  { kind: "bubble", pauseMs: 400,  typingMs: 5800, text: `בקיצור, שולח לך גיפטקארד מ״המלקטות״. זה אתר ישראלי שמרכז מוצרים מעסקים קטנים ומיזמים חברתיים — אנשים אמיתיים שמייצרים דברים אמיתיים, חלק מהם מהעוטף. אז יש פה גם ערך, גם טעם, וגם — העיקר — לא שלחנו לך שמן זית` },
+  { kind: "bubble", pauseMs: 500,  typingMs: 1200, text: `כי אנחנו רוצים ${choose} מה עושה לך טוב` },
+  { kind: "bubble", pauseMs: 300,  typingMs: 1500, text: `או מקל טיפה על הסיטואציה ה#@$ הזאת` },
+  { kind: "bubble", pauseMs: 500,  typingMs: 400,  text: `בחייאת,` },
+  { kind: "bubble", pauseMs: 200,  typingMs: 3800, text: `${order} לעצמך, טוב? קוראים לי בפנדה... יש איזה סוכנת אנושית שלא יכולה למכור מפזר חום לתמיר... עזוב... סיפור למתי שנחזור למשרד` },
+  { kind: "bubble", pauseMs: 1100, typingMs: 900,  text: "אנחנו ממש מתגעגעים" },
+  { kind: "bubble", pauseMs: 300,  typingMs: 2400, text: complaintLine },
+  { kind: "bubble", pauseMs: 200,  typingMs: 700,  text: "בעיקר לתלונות" },
+  { kind: "bubble", pauseMs: 900,  typingMs: 400,  text: "יאללה" },
+  { kind: "bubble", pauseMs: 500,  typingMs: 900,  text: 'נדבר ב"קפה של בוקר"' },
+  { kind: "bubble", pauseMs: 400,  typingMs: 300,  text: "💙" },
+  { kind: "bubble", pauseMs: 300,  typingMs: 500,  text: "לונה" },
+  { kind: "gift",   pauseMs: 1000, typingMs: 600,  text: "" },
+];
+
+const chat = document.getElementById('chat');
+const typingWrap = document.getElementById('typing-wrap');
+const statusAction = document.getElementById('status-action');
+const statusLabel = document.getElementById('status-label');
+const doneFooter = document.getElementById('done-footer');
+
+function addBubble(text) {
+  const wrap = document.createElement('div');
+  wrap.className = 'bubble-wrap';
+  const bub = document.createElement('div');
+  bub.className = 'bubble';
+  bub.textContent = text;
+  wrap.appendChild(bub);
+  // insert before typing wrap
+  chat.insertBefore(wrap, typingWrap);
+  scrollDown();
+}
+
+function scrollDown() {
+  setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 50);
+}
+
+function showTyping() {
+  typingWrap.classList.add('show');
+  statusLabel.textContent = 'מקלידה...';
+  statusLabel.style.color = '#4ade80';
+  scrollDown();
+}
+
+function hideTyping() {
+  typingWrap.classList.remove('show');
+  statusLabel.textContent = 'נציגת SELLENCE';
+  statusLabel.style.color = '#2a2a2a';
+}
+
+function showStatus(text) {
+  statusAction.textContent = text;
+  statusAction.classList.add('show');
+  statusLabel.textContent = text;
+  statusLabel.style.color = '#f59e0b';
+  scrollDown();
+}
+
+function hideStatus() {
+  statusAction.classList.remove('show');
+  statusLabel.textContent = 'נציגת SELLENCE';
+  statusLabel.style.color = '#2a2a2a';
+}
+
+function run(i) {
+  if (i >= seq.length) {
+    hideTyping(); hideStatus();
+    doneFooter.classList.add('show');
+    scrollDown();
+    return;
+  }
+  const item = seq[i];
+  if (item.kind === 'bubble') {
+    setTimeout(() => {
+      showTyping();
+      setTimeout(() => {
+        hideTyping();
+        addBubble(item.text);
+        run(i + 1);
+      }, item.typingMs);
+    }, item.pauseMs);
+  } else if (item.kind === 'gift') {
+    setTimeout(() => {
+      showTyping();
+      setTimeout(() => {
+        hideTyping();
+        addGiftCard();
+        run(i + 1);
+      }, item.typingMs);
+    }, item.pauseMs);
+  } else if (item.kind === 'status') {
+    setTimeout(() => {
+      showStatus(item.text);
+      setTimeout(() => {
+        hideStatus();
+        run(i + 1);
+      }, item.showMs);
+    }, item.pauseMs);
+  }
+}
+
+
+function addGiftCard() {
+  // בועת פרטי השובר
+  const detailsWrap = document.createElement('div');
+  detailsWrap.className = 'bubble-wrap';
+  const detailsBub = document.createElement('div');
+  detailsBub.className = 'bubble';
+  detailsBub.style.cssText = 'padding: 14px 16px; line-height: 2; font-size: 14px;';
+  detailsBub.innerHTML = `
+    <div>סכום שובר המתנה: <strong>100₪</strong></div>
+    <div>קוד למימוש: <strong style="letter-spacing:0.08em; font-size:15px;">${GIFT_CODE}</strong></div>
+    <div>בתוקף עד: <strong>9.3.27</strong></div>
+  `;
+  detailsWrap.appendChild(detailsBub);
+  chat.insertBefore(detailsWrap, typingWrap);
+
+  // בועת כפתור
+  const btnWrap = document.createElement('div');
+  btnWrap.className = 'bubble-wrap';
+  const btnBub = document.createElement('div');
+  btnBub.className = 'bubble';
+  btnBub.style.padding = '10px 14px';
+  const link = document.createElement('a');
+  link.href = 'https://www.hamelaktot.co.il';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.style.cssText = `
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #fff; color: #000; text-decoration: none;
+    padding: 10px 18px; border-radius: 22px;
+    font-size: 14px; font-weight: 600;
+    font-family: 'Heebo', sans-serif; letter-spacing: 0.02em;
+  `;
+  link.textContent = '← לגיפטקארד של המלקטות';
+  link.onmouseover = () => link.style.opacity = '0.85';
+  link.onmouseout  = () => link.style.opacity = '1';
+  btnBub.appendChild(link);
+  btnWrap.appendChild(btnBub);
+  chat.insertBefore(btnWrap, typingWrap);
+
+  scrollDown();
+}
+
+// Auto-start
+window.addEventListener('load', () => run(0));
+</script>
+</body>
+</html>
